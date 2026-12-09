@@ -102,7 +102,7 @@ function generateRoundRobin(roundNumber: number, teams: Team[]): Match[] {
                 teamAId: team1.id,
                 teamBId: team2.id,
                 isCompleted: false,
-                tableNumber: matches.length + 1
+                tableNumber: matches.filter(m => m.teamBId !== 'BYE').length + 1
             });
         }
     }
@@ -190,7 +190,7 @@ function generateSwissRound(roundNumber: number, teams: Team[], previousRounds: 
                 teamAId: teamA.id,
                 teamBId: teamB.id,
                 isCompleted: false,
-                tableNumber: matches.length + 1
+                tableNumber: matches.filter(m => m.teamBId !== 'BYE').length + 1
             });
             paired.add(teamA.id);
             paired.add(teamB.id);

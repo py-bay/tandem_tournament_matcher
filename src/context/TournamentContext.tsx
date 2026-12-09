@@ -32,12 +32,20 @@ const INITIAL_STATE: TournamentState = {
 
 export function TournamentProvider({ children }: { children: React.ReactNode }) {
     const [state, setState] = useState<TournamentState>(() => {
-        const saved = localStorage.getItem('tandem_tournament_state');
-        return saved ? JSON.parse(saved) : INITIAL_STATE;
+        try {
+            const saved = localStorage.getItem('tandem_tournament_state');
+            return saved ? { ...INITIAL_STATE, ...JSON.parse(saved) } : INITIAL_STATE;
+        } catch {
+            return INITIAL_STATE;
+        }
     });
 
     useEffect(() => {
-        localStorage.setItem('tandem_tournament_state', JSON.stringify(state));
+        try {
+            localStorage.setItem('tandem_tournament_state', JSON.stringify(state));
+        } catch {
+            // z. B. privater Modus: App funktioniert weiter, Sicherung über "Sichern"
+        }
     }, [state]);
 
     const addPlayer = (name: string) => {
