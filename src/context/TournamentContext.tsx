@@ -13,6 +13,7 @@ interface TournamentContextType {
     disbandTeam: (teamId: string) => void;
     resetTournament: () => void;
     toggleWeightedFirstGame: () => void;
+    importState: (state: TournamentState) => void;
 }
 
 const TournamentContext = createContext<TournamentContextType | undefined>(undefined);
@@ -321,7 +322,7 @@ export function TournamentProvider({ children }: { children: React.ReactNode }) 
     };
 
     const resetTournament = () => {
-        if (confirm("Are you sure? All data will be lost.")) {
+        if (confirm("Turnier wirklich komplett löschen?\n\nAlle Spieler, Teams und Ergebnisse gehen verloren. Vorher am besten oben auf „Sichern“ klicken.")) {
             setState(INITIAL_STATE);
         }
     };
@@ -333,8 +334,12 @@ export function TournamentProvider({ children }: { children: React.ReactNode }) 
         });
     };
 
+    const importState = (imported: TournamentState) => {
+        setState({ ...INITIAL_STATE, ...imported });
+    };
+
     return (
-        <TournamentContext.Provider value={{ state, addPlayer, removePlayer, createTeams, startTournament, nextRound, submitMatchResult, disbandTeam, resetTournament, toggleWeightedFirstGame }}>
+        <TournamentContext.Provider value={{ importState, state, addPlayer, removePlayer, createTeams, startTournament, nextRound, submitMatchResult, disbandTeam, resetTournament, toggleWeightedFirstGame }}>
             {children}
         </TournamentContext.Provider>
     );

@@ -1,8 +1,5 @@
-# Vorher anlegen (Passwort wird abgefragt):
-#   htpasswd -c htpasswd turnier
-#   kubectl create namespace tandem
-#   kubectl -n tandem create secret generic tandem-htpasswd --from-file=htpasswd
-# Dann: Image + Host unten anpassen und  kubectl apply -f deploy/k8s.yaml
+# kubectl create namespace tandem
+# Host unten anpassen, dann:  kubectl apply -f deploy/k8s.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -29,14 +26,6 @@ spec:
           resources:
             requests: { cpu: 10m, memory: 16Mi }
             limits: { memory: 64Mi }
-          volumeMounts:
-            - name: htpasswd
-              mountPath: /etc/nginx/auth
-              readOnly: true
-      volumes:
-        - name: htpasswd
-          secret:
-            secretName: tandem-htpasswd
 ---
 apiVersion: v1
 kind: Service
