@@ -8,7 +8,9 @@ export function TeamBuilder() {
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
     const [mode, setMode] = useState<'swiss' | 'round_robin'>('swiss');
-    const [rounds, setRounds] = useState<number>(5);
+    // Als Text, damit das Feld beim Tippen leer sein darf; gültig gemacht wird beim Verlassen und beim Start
+    const [rounds, setRounds] = useState('5');
+    const roundCount = Math.min(20, Math.max(1, parseInt(rounds) || 1));
 
     // Filter players who are already in a team
     const teamedPlayerIds = new Set(state.teams.flatMap(t => [t.player1Id, t.player2Id]));
@@ -37,7 +39,7 @@ export function TeamBuilder() {
             (lonely > 0 ? `Achtung: ${lonely} Spieler ${lonely === 1 ? 'hat' : 'haben'} noch kein Team und spielen nicht mit.\n\n` : '') +
             'Danach können Spieler und Teams nicht mehr geändert werden.';
         if (!confirm(msg)) return;
-        startTournament(mode, mode === 'swiss' ? rounds : undefined);
+        startTournament(mode, mode === 'swiss' ? roundCount : undefined);
     };
 
     return (
@@ -161,7 +163,8 @@ export function TeamBuilder() {
                                 min={1}
                                 max={20}
                                 value={rounds}
-                                onChange={(e) => setRounds(parseInt(e.target.value) || 1)}
+                                onChange={(e) => setRounds(e.target.value)}
+                                onBlur={() => setRounds(String(roundCount))}
                                 inputMode="numeric"
                                 className="input h-12 text-base"
                             />
