@@ -21,8 +21,9 @@ export interface Team {
 }
 
 export interface MatchResult {
-  board1: number; // 1 (White Win), 0 (Black Win), 0.5 (Draw), or weighted values (2, 1, etc.)
+  board1: number; // Sicht Team A, ungewichtet: 1 = Sieg, 0.5 = Remis, 0 = Niederlage
   board2: number;
+  firstBoard?: 'board1' | 'board2'; // zuerst beendete Partie (zählt doppelt, wenn weightedFirstGame)
 }
 
 export interface Match {

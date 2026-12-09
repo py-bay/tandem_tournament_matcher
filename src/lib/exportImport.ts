@@ -1,4 +1,5 @@
 import type { Match, TournamentState } from './types';
+import { scoreMatch } from './scoring';
 
 const DATA_MARKER = '=== Ab hier Daten für den Import (bitte nicht verändern) ===';
 
@@ -52,21 +53,18 @@ export function buildReport(state: TournamentState): string {
     ));
     lines.push('');
 
-    const total = state.weightedFirstGame ? 3 : 2;
     const describe = (m: Match): string[] => {
         const a = team(m.teamAId);
         if (m.teamBId === 'BYE') return [`Tisch ${m.tableNumber}: ${a?.name ?? '?'} – spielfrei`];
         const b = team(m.teamBId);
         const head = `Tisch ${m.tableNumber}: ${a?.name ?? '?'}  gegen  ${b?.name ?? '?'}`;
         if (!m.isCompleted || !m.result || !a || !b) return [`${head}  – noch kein Ergebnis`];
-        const r = m.result;
-        const b1Max = state.weightedFirstGame && r.board1 > 1 ? 2 : 1;
-        const b2Max = state.weightedFirstGame && r.board2 > 1 ? 2 : 1;
-        const sA = r.board1 + r.board2;
+        const s = scoreMatch(m.result, !!state.weightedFirstGame);
+        const doubled = (max: number) => (state.weightedFirstGame && max === 2 ? '   (zählt doppelt)' : '');
         return [
-            `${head}   ${num(sA)} : ${num(total - sA)}`,
-            `    ${playerName(a.player1Id)} – ${playerName(b.player1Id)}   ${num(r.board1)} : ${num(b1Max - r.board1)}`,
-            `    ${playerName(a.player2Id)} – ${playerName(b.player2Id)}   ${num(r.board2)} : ${num(b2Max - r.board2)}`,
+            `${head}   ${num(s.a)} : ${num(s.b)}`,
+            `    ${playerName(a.player1Id)} – ${playerName(b.player1Id)}   ${num(s.board1.a)} : ${num(s.board1.b)}${doubled(s.board1.max)}`,
+            `    ${playerName(a.player2Id)} – ${playerName(b.player2Id)}   ${num(s.board2.a)} : ${num(s.board2.b)}${doubled(s.board2.max)}`,
         ];
     };
     for (const round of state.rounds) {

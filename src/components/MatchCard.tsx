@@ -4,6 +4,7 @@ import { useTournament } from '../context/TournamentContext';
 import { Check, Pencil, X } from 'lucide-react';
 import clsx from 'clsx';
 import { fmtPoints } from '../lib/format';
+import { firstBoardOf, scoreMatch, type Board } from '../lib/scoring';
 
 interface MatchCardProps {
     match: Match;
@@ -49,22 +50,9 @@ export function MatchCard({ match, teamA, teamB }: MatchCardProps) {
     const [isEditing, setIsEditing] = useState(!match.isCompleted);
 
     // Werte pro Brett ohne Gewichtung: 1 = Team A gewinnt, 0.5 = Remis, 0 = Team B gewinnt
-    const [board1, setBoard1] = useState<number | null>(() => {
-        const val = match.result?.board1;
-        if (val === undefined) return null;
-        return val > 1 ? val / 2 : val;
-    });
-    const [board2, setBoard2] = useState<number | null>(() => {
-        const val = match.result?.board2;
-        if (val === undefined) return null;
-        return val > 1 ? val / 2 : val;
-    });
-    const [firstBoard, setFirstBoard] = useState<'board1' | 'board2'>(() => {
-        if (!state.weightedFirstGame) return 'board1';
-        if ((match.result?.board1 || 0) > 1) return 'board1';
-        if ((match.result?.board2 || 0) > 1) return 'board2';
-        return 'board1';
-    });
+    const [board1, setBoard1] = useState<number | null>(match.result?.board1 ?? null);
+    const [board2, setBoard2] = useState<number | null>(match.result?.board2 ?? null);
+    const [firstBoard, setFirstBoard] = useState<Board>(match.result ? firstBoardOf(match.result) : 'board1');
 
     const getPlayerName = (id: string) => state.players.find(p => p.id === id)?.name || '?';
 
@@ -87,12 +75,9 @@ export function MatchCard({ match, teamA, teamB }: MatchCardProps) {
 
     // Fertiges Ergebnis anzeigen
     if (match.isCompleted && !isEditing && match.result) {
-        const r = match.result;
-        const total = state.weightedFirstGame ? 3 : 2;
-        const scoreA = r.board1 + r.board2;
-        const scoreB = total - scoreA;
-        const b1Max = state.weightedFirstGame && r.board1 > 1 ? 2 : 1;
-        const b2Max = state.weightedFirstGame && r.board2 > 1 ? 2 : 1;
+        const weighted = !!state.weightedFirstGame;
+        const s = scoreMatch(match.result, weighted);
+        const doubled = (b: Board) => weighted && s[b].max === 2 ? ' (×2)' : '';
 
         return (
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
@@ -106,7 +91,7 @@ export function MatchCard({ match, teamA, teamB }: MatchCardProps) {
                     </button>
                 </div>
                 <div className="space-y-1">
-                    {[{ name: teamA.name, score: scoreA, won: scoreA > scoreB }, { name: teamB.name, score: scoreB, won: scoreB > scoreA }].map(t => (
+                    {[{ name: teamA.name, score: s.a, won: s.a > s.b }, { name: teamB.name, score: s.b, won: s.b > s.a }].map(t => (
                         <div key={t.name} className="flex items-center justify-between gap-3">
                             <span className={clsx("truncate", t.won ? "font-bold text-slate-900" : "text-slate-700")}>{t.name}</span>
                             <span className={clsx("text-xl tabular-nums", t.won ? "font-bold text-slate-900" : "text-slate-500")}>{fmtPoints(t.score)}</span>
@@ -114,8 +99,8 @@ export function MatchCard({ match, teamA, teamB }: MatchCardProps) {
                     ))}
                 </div>
                 <div className="text-xs text-slate-500 bg-slate-50 rounded-lg p-2 space-y-1">
-                    <div className="flex justify-between gap-2"><span className="truncate">Brett 1: {a1} – {b1}</span><span className="font-mono shrink-0">{fmtPoints(r.board1)} : {fmtPoints(b1Max - r.board1)}</span></div>
-                    <div className="flex justify-between gap-2"><span className="truncate">Brett 2: {a2} – {b2}</span><span className="font-mono shrink-0">{fmtPoints(r.board2)} : {fmtPoints(b2Max - r.board2)}</span></div>
+                    <div className="flex justify-between gap-2"><span className="truncate">Brett 1{doubled('board1')}: {a1} – {b1}</span><span className="font-mono shrink-0">{fmtPoints(s.board1.a)} : {fmtPoints(s.board1.b)}</span></div>
+                    <div className="flex justify-between gap-2"><span className="truncate">Brett 2{doubled('board2')}: {a2} – {b2}</span><span className="font-mono shrink-0">{fmtPoints(s.board2.a)} : {fmtPoints(s.board2.b)}</span></div>
                 </div>
             </div>
         );
@@ -125,17 +110,19 @@ export function MatchCard({ match, teamA, teamB }: MatchCardProps) {
 
     const handleSubmit = () => {
         if (board1 === null || board2 === null) return;
-        let finalB1 = board1;
-        let finalB2 = board2;
-        if (state.weightedFirstGame) {
-            if (firstBoard === 'board1') finalB1 *= 2;
-            else finalB2 *= 2;
-        }
-        submitMatchResult(match.id, { board1: finalB1, board2: finalB2 });
+        submitMatchResult(match.id, state.weightedFirstGame ? { board1, board2, firstBoard } : { board1, board2 });
         setIsEditing(false);
     };
 
-    const weight = (b: 'board1' | 'board2') => state.weightedFirstGame ? (firstBoard === b ? ' · zählt doppelt' : ' · zählt einfach') : '';
+    // Ungespeicherte Auswahl verwerfen
+    const handleCancel = () => {
+        setBoard1(match.result?.board1 ?? null);
+        setBoard2(match.result?.board2 ?? null);
+        setFirstBoard(match.result ? firstBoardOf(match.result) : 'board1');
+        setIsEditing(false);
+    };
+
+    const weight = (b: Board) => state.weightedFirstGame ? (firstBoard === b ? ' · zählt doppelt' : ' · zählt einfach') : '';
 
     return (
         <div className="bg-white border-2 border-blue-200 rounded-xl p-4 shadow-sm space-y-4">
@@ -164,7 +151,7 @@ export function MatchCard({ match, teamA, teamB }: MatchCardProps) {
             <div className="flex gap-2">
                 {match.isCompleted && (
                     <button
-                        onClick={() => setIsEditing(false)}
+                        onClick={handleCancel}
                         className="h-12 px-4 rounded-lg border border-slate-200 text-slate-600 active:bg-slate-100 inline-flex items-center gap-1"
                     >
                         <X className="w-4 h-4" /> Abbrechen
