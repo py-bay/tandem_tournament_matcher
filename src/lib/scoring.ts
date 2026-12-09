@@ -44,17 +44,20 @@ const BYE_POINTS = 2;
  * Frühere Versionen haben im Doppel-Modus bereits gewichtete Werte gespeichert
  * (0/1/2 für das doppelte Brett, 0/½/1 für das andere) und nicht, welches Brett
  * doppelt zählte. Hier wird daraus das rohe Ergebnis plus `firstBoard`.
- * Nicht eindeutig ist nur der Fall, dass beide Werte 0 oder 1 sind; dort war
- * Brett 1 die Vorauswahl. Die Teampunkte sind in diesem Fall für beide
- * Lesarten gleich.
+ * Sind beide Werte 0 oder 1, lässt sich das doppelte Brett nicht bestimmen:
+ * dann wird Brett 1 angenommen (war die Vorauswahl) und das Ergebnis als
+ * geraten markiert. Die Teampunkte sind für beide Lesarten gleich, die
+ * Brettanzeige und die Einzelpunkte des Gegners nicht.
  */
 function migrateLegacyResult(r: MatchResult): MatchResult {
     let firstBoard: Board = 'board1';
+    let firstBoardGuessed = false;
     if (r.board1 > 1) firstBoard = 'board1';
     else if (r.board2 > 1) firstBoard = 'board2';
     else if (r.board1 === 0.5) firstBoard = 'board2';
     else if (r.board2 === 0.5) firstBoard = 'board1';
-    return { ...r, [firstBoard]: r[firstBoard] / 2, firstBoard };
+    else firstBoardGuessed = true;
+    return { ...r, [firstBoard]: r[firstBoard] / 2, firstBoard, ...(firstBoardGuessed && { firstBoardGuessed }) };
 }
 
 function isLegacyWeighted(state: TournamentState, m: Match): boolean {
