@@ -1,10 +1,10 @@
 import type { Team, Match, Round } from './types';
 
-export function generateRound(roundNumber: number, teams: Team[], previousRounds: Round[], mode: 'swiss' | 'round_robin' = 'swiss'): Match[] {
+export function generateRound(roundNumber: number, teams: Team[], previousRounds: Round[], mode: 'swiss' | 'round_robin' = 'swiss', totalRounds?: number): Match[] {
     if (mode === 'round_robin') {
         return generateRoundRobin(roundNumber, teams);
     } else {
-        return generateSwissRound(roundNumber, teams, previousRounds);
+        return generateSwissRound(roundNumber, teams, previousRounds, totalRounds);
     }
 }
 
@@ -110,92 +110,164 @@ function generateRoundRobin(roundNumber: number, teams: Team[]): Match[] {
     return matches;
 }
 
-function generateSwissRound(roundNumber: number, teams: Team[], previousRounds: Round[]): Match[] {
-    // Deep copy teams to avoid mutating state directly during sorting
-    const sortedTeams = [...teams].filter(t => t.active);
+function shuffle<T>(items: T[]): T[] {
+    const a = [...items];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
 
-    // Sort by Team Score (desc), then Buchholz (desc), then Random
-    sortedTeams.sort((a, b) => {
-        if (b.teamScore !== a.teamScore) return b.teamScore - a.teamScore;
-        if (b.buchholz !== a.buchholz) return b.buchholz - a.buchholz;
-        return Math.random() - 0.5;
-    });
+const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+/** Gemeinsames Rechenbudget einer Auslosung, damit sie auch bei vielen Teams sofort fertig ist. */
+interface Budget { left: number }
+
+/**
+ * Lassen sich auf den noch offenen Paarungen `rounds` weitere Runden ohne
+ * Wiederholung spielen? (`rounds` disjunkte perfekte Matchings in `open`)
+ * Geht das Budget aus, wird optimistisch "ja" angenommen.
+ */
+function canContinue(open: boolean[][], rounds: number, budget: Budget): boolean {
+    if (rounds === 0) return true;
+    const n = open.length;
+    const used = new Array<boolean>(n).fill(false);
+    const matched: [number, number][] = [];
+
+    const search = (): boolean => {
+        if (--budget.left < 0) return true;
+        // Team mit den wenigsten offenen Gegnern zuerst
+        let best = -1;
+        let bestCount = Infinity;
+        for (let i = 0; i < n; i++) {
+            if (used[i]) continue;
+            let c = 0;
+            for (let j = 0; j < n; j++) if (j !== i && !used[j] && open[i][j]) c++;
+            if (c < bestCount) { best = i; bestCount = c; }
+        }
+        if (best === -1) {
+            for (const [a, b] of matched) open[a][b] = open[b][a] = false;
+            const ok = canContinue(open, rounds - 1, budget);
+            for (const [a, b] of matched) open[a][b] = open[b][a] = true;
+            return ok;
+        }
+        if (bestCount === 0) return false;
+        used[best] = true;
+        for (let j = 0; j < n; j++) {
+            if (used[j] || !open[best][j]) continue;
+            used[j] = true;
+            matched.push([best, j]);
+            if (search()) return true;
+            matched.pop();
+            used[j] = false;
+        }
+        used[best] = false;
+        return false;
+    };
+
+    return search();
+}
+
+/**
+ * Paart in Tabellenreihenfolge: das beste freie Team bekommt den nächstplatzierten
+ * Gegner, gegen den es noch nicht gespielt hat. Führt das weiter unten in eine
+ * Sackgasse, wird zurückgegangen. Höchstens `allowedRepeats` bereits gespielte
+ * Paarungen sind erlaubt. Mit `lookahead` > 0 wird eine Paarung nur genommen, wenn
+ * danach noch so viele Runden ohne Wiederholung möglich bleiben.
+ */
+function pairUp(ids: string[], played: Set<string>, noBye: Set<string>, allowedRepeats: number, lookahead: number): [string, string][] | null {
+    const budget: Budget = { left: 50_000 };
+    const pairs: [string, string][] = [];
+    const used = new Set<string>();
+
+    const leafOk = () => {
+        if (lookahead === 0) return true;
+        const thisRound = new Set(pairs.map(([a, b]) => pairKey(a, b)));
+        const open = ids.map(a => ids.map(b => a !== b && !played.has(pairKey(a, b)) && !thisRound.has(pairKey(a, b))));
+        return canContinue(open, lookahead, budget);
+    };
+
+    const search = (repeatsLeft: number): boolean => {
+        if (--budget.left < 0) return false;
+        const top = ids.find(id => !used.has(id));
+        if (!top) return leafOk();
+        used.add(top);
+        for (const opp of ids) {
+            if (used.has(opp)) continue;
+            if ((top === 'BYE' && noBye.has(opp)) || (opp === 'BYE' && noBye.has(top))) continue;
+            const repeat = played.has(pairKey(top, opp));
+            if (repeat && repeatsLeft === 0) continue;
+            used.add(opp);
+            pairs.push([top, opp]);
+            if (search(repeatsLeft - (repeat ? 1 : 0))) return true;
+            pairs.pop();
+            used.delete(opp);
+        }
+        used.delete(top);
+        return false;
+    };
+
+    return search(allowedRepeats) ? pairs : null;
+}
+
+function generateSwissRound(roundNumber: number, teams: Team[], previousRounds: Round[], totalRounds?: number): Match[] {
+    // Nach Punkten, dann Buchholz; bei Gleichstand zufällig (erst mischen, dann stabil sortieren)
+    const ranked = shuffle(teams.filter(t => t.active))
+        .sort((a, b) => b.teamScore - a.teamScore || b.buchholz - a.buchholz);
+
+    // Spielfrei wird wie ein Gegner ganz unten in der Tabelle behandelt: so bekommt es das
+    // schwächste Team, und "nicht zweimal gegeneinander" heißt auch "nicht zweimal spielfrei".
+    const ids = ranked.map(t => t.id);
+    if (ids.length % 2 !== 0) ids.push('BYE');
+
+    const played = new Set<string>();
+    const byes = new Map<string, number>();
+    for (const r of previousRounds) {
+        for (const m of r.matches) {
+            played.add(pairKey(m.teamAId, m.teamBId));
+            if (m.teamBId === 'BYE') byes.set(m.teamAId, (byes.get(m.teamAId) ?? 0) + 1);
+        }
+    }
+    // Erneut spielfrei nur, wer nicht schon mehr Freilose hat als andere (relevant erst bei mehr Runden als Gegnern)
+    const fewestByes = Math.min(...ranked.map(t => byes.get(t.id) ?? 0));
+    const noBye = new Set(ranked.filter(t => (byes.get(t.id) ?? 0) > fewestByes).map(t => t.id));
+
+    // Wie viele Runden nach dieser noch ohne Wiederholung gehen sollen (höchstens bis jeder gegen jeden)
+    const roundsLeft = Math.max(0, Math.min((totalRounds ?? roundNumber) - roundNumber, ids.length - 1 - roundNumber));
+
+    // Erst ohne Wiederholung (mit möglichst weiter Vorausschau), sonst mit so wenigen wie
+    // möglich. Mit allowedRepeats = Anzahl Paarungen ist alles erlaubt, dort gibt es sicher ein Ergebnis.
+    let pairs: [string, string][] | null = null;
+    for (let lookahead = roundsLeft; !pairs && lookahead >= 0; lookahead--) {
+        pairs = pairUp(ids, played, noBye, 0, lookahead);
+    }
+    for (let allowedRepeats = 1; !pairs && allowedRepeats <= ids.length / 2; allowedRepeats++) {
+        pairs = pairUp(ids, played, noBye, allowedRepeats, 0);
+    }
 
     const matches: Match[] = [];
-    const paired = new Set<string>();
-    const previousMatchups = new Set<string>();
-
-    // Build a set of previous matchups to avoid repeats
-    previousRounds.forEach(r => {
-        r.matches.forEach(m => {
-            previousMatchups.add(`${m.teamAId}-${m.teamBId}`);
-            previousMatchups.add(`${m.teamBId}-${m.teamAId}`);
-        });
-    });
-
-    // Simple Swiss Pairing (Top Half vs Bottom Half of score groups is ideal, but Neighbor pairing is easier for simple implementation)
-    // We will use Neighbor pairing (1vs2, 3vs4) for simplicity in this MVP as it works well for small pools.
-
-    // Handling odd number of teams -> Bye
-    if (sortedTeams.length % 2 !== 0) {
-        // The lowest ranked player who hasn't had a bye gets it. 
-        // For MVP, just pick the last one.
-        const byeTeam = sortedTeams.pop();
-        if (byeTeam) {
-            matches.push({
+    for (const [a, b] of pairs ?? []) {
+        if (a === 'BYE' || b === 'BYE') {
+            matches.unshift({
                 id: crypto.randomUUID(),
                 round: roundNumber,
-                teamAId: byeTeam.id,
+                teamAId: a === 'BYE' ? b : a,
                 teamBId: 'BYE',
                 isCompleted: true,
                 result: { board1: 1, board2: 1 }, // Automatic win (2 points)
                 tableNumber: 0
             });
-            paired.add(byeTeam.id);
-        }
-    }
-
-    for (let i = 0; i < sortedTeams.length; i++) {
-        if (paired.has(sortedTeams[i].id)) continue;
-
-        const teamA = sortedTeams[i];
-        let teamB = null;
-
-        // Find first unpaired opponent
-        for (let j = i + 1; j < sortedTeams.length; j++) {
-            const potentialOpponent = sortedTeams[j];
-            if (!paired.has(potentialOpponent.id)) {
-                // Check if played before (Soft constraint for MVP, skip if possible)
-                if (!previousMatchups.has(`${teamA.id}-${potentialOpponent.id}`)) {
-                    teamB = potentialOpponent;
-                    break;
-                }
-            }
-        }
-
-        // Fallback: if everyone remaining has played each other, just pick the next available
-        if (!teamB) {
-            for (let j = i + 1; j < sortedTeams.length; j++) {
-                if (!paired.has(sortedTeams[j].id)) {
-                    teamB = sortedTeams[j];
-                    break;
-                }
-            }
-        }
-
-        if (teamB) {
+        } else {
             matches.push({
                 id: crypto.randomUUID(),
                 round: roundNumber,
-                teamAId: teamA.id,
-                teamBId: teamB.id,
+                teamAId: a,
+                teamBId: b,
                 isCompleted: false,
                 tableNumber: matches.filter(m => m.teamBId !== 'BYE').length + 1
             });
-            paired.add(teamA.id);
-            paired.add(teamB.id);
         }
     }
-
     return matches;
 }

@@ -107,7 +107,7 @@ export function TournamentProvider({ children }: { children: React.ReactNode }) 
         // But we can let the generator handle the logic or just pass it through.
         // If mode is round_robin, we might ignore totalRounds or use it as a limit.
 
-        const round1 = generateRound(1, state.teams, [], mode);
+        const round1 = generateRound(1, state.teams, [], mode, totalRounds);
         setState(prev => ({
             ...prev,
             status: 'active',
@@ -152,7 +152,7 @@ export function TournamentProvider({ children }: { children: React.ReactNode }) 
             }
 
             const nextRoundNum = prev.currentRound + 1;
-            const newMatches = generateRound(nextRoundNum, prev.teams, prev.rounds, prev.mode);
+            const newMatches = generateRound(nextRoundNum, prev.teams, prev.rounds, prev.mode, prev.totalRounds);
             return {
                 ...prev,
                 currentRound: nextRoundNum,
