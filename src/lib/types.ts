@@ -24,6 +24,7 @@ export interface MatchResult {
   board1: number; // Sicht Team A, ungewichtet: 1 = Sieg, 0.5 = Remis, 0 = Niederlage
   board2: number;
   firstBoard?: 'board1' | 'board2'; // zuerst beendete Partie (zählt doppelt, wenn weightedFirstGame)
+  firstBoardGuessed?: boolean; // aus altem Spielstand übernommen, firstBoard nur angenommen
 }
 
 export interface Match {

@@ -102,6 +102,11 @@ export function MatchCard({ match, teamA, teamB }: MatchCardProps) {
                     <div className="flex justify-between gap-2"><span className="truncate">Brett 1{doubled('board1')}: {a1} – {b1}</span><span className="font-mono shrink-0">{fmtPoints(s.board1.a)} : {fmtPoints(s.board1.b)}</span></div>
                     <div className="flex justify-between gap-2"><span className="truncate">Brett 2{doubled('board2')}: {a2} – {b2}</span><span className="font-mono shrink-0">{fmtPoints(s.board2.a)} : {fmtPoints(s.board2.b)}</span></div>
                 </div>
+                {weighted && match.result.firstBoardGuessed && (
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                        Aus älterer Version: welche Partie zuerst fertig war, ist nicht gespeichert – Brett 1 angenommen. Bitte über „Ändern“ prüfen und speichern.
+                    </p>
+                )}
             </div>
         );
     }
