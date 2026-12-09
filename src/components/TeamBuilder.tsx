@@ -32,25 +32,30 @@ export function TeamBuilder() {
     };
 
     const handleStart = () => {
+        const lonely = availablePlayers.length;
+        const msg = `Turnier mit ${state.teams.length} Teams starten?\n\n` +
+            (lonely > 0 ? `Achtung: ${lonely} Spieler ${lonely === 1 ? 'hat' : 'haben'} noch kein Team und spielen nicht mit.\n\n` : '') +
+            'Danach können Spieler und Teams nicht mehr geändert werden.';
+        if (!confirm(msg)) return;
         startTournament(mode, mode === 'swiss' ? rounds : undefined);
     };
 
     return (
-        <div className="card space-y-6">
+        <div className="card space-y-5 sm:space-y-6">
             <div>
-                <h2 className="text-lg font-semibold text-slate-800">2. Build Teams</h2>
-                <p className="text-slate-500 text-sm">Select two players to form a team.</p>
+                <h2 className="text-lg font-semibold text-slate-800">2. Teams bilden</h2>
+                <p className="text-slate-500 text-sm">Zwei Spieler antippen, dann „Team bilden“. Der erste spielt an Brett 1.</p>
             </div>
 
             {/* Available Players */}
             <div className="space-y-2">
-                <h3 className="text-sm font-medium text-slate-700">Available Players ({availablePlayers.length})</h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                <h3 className="text-sm font-medium text-slate-700">Noch ohne Team ({availablePlayers.length})</h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {availablePlayers.length === 0 && state.players.length > 0 && (
-                        <p className="text-slate-400 text-sm italic col-span-full">All players assigned to teams.</p>
+                        <p className="text-slate-400 text-sm italic col-span-full">Alle Spieler sind in Teams.</p>
                     )}
                     {availablePlayers.length === 0 && state.players.length === 0 && (
-                        <p className="text-slate-400 text-sm italic col-span-full">Add players above first.</p>
+                        <p className="text-slate-400 text-sm italic col-span-full">Erst oben Spieler eintragen.</p>
                     )}
 
                     {availablePlayers.map(player => (
@@ -58,47 +63,46 @@ export function TeamBuilder() {
                             key={player.id}
                             onClick={() => toggleSelection(player.id)}
                             className={clsx(
-                                "px-3 py-2 rounded-lg text-sm font-medium border transition-all text-left flex items-center justify-between",
+                                "min-h-12 px-3 py-2 rounded-lg text-sm font-medium border-2 transition-all text-left flex items-center justify-between gap-2",
                                 selectedIds.includes(player.id)
-                                    ? "bg-blue-50 border-blue-500 text-blue-700 ring-1 ring-blue-500"
-                                    : "bg-white border-slate-200 text-slate-700 hover:border-blue-300"
+                                    ? "bg-blue-50 border-blue-500 text-blue-700"
+                                    : "bg-white border-slate-200 text-slate-700 hover:border-blue-300 active:bg-slate-50"
                             )}
                         >
                             <span className="truncate">{player.name}</span>
-                            {selectedIds.includes(player.id) && <div className="w-2 h-2 bg-blue-500 rounded-full" />}
+                            {selectedIds.includes(player.id) && <span className="text-xs bg-blue-500 text-white rounded px-1.5 py-0.5 shrink-0">B{selectedIds.indexOf(player.id) + 1}</span>}
                         </button>
                     ))}
                 </div>
             </div>
 
             {/* Action Area */}
-            <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-100 pt-4">
                 <div className="text-sm text-slate-500">
                     {selectedIds.length === 2 ? (
-                        <div className="flex items-center gap-2">
-                            <span className="text-blue-600 font-medium">Ready!</span>
-                            <span className="text-xs text-slate-400">
-                                {state.players.find(p => p.id === selectedIds[0])?.name} (B1) & {state.players.find(p => p.id === selectedIds[1])?.name} (B2)
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-slate-700">
+                                {state.players.find(p => p.id === selectedIds[0])?.name} (Brett 1) & {state.players.find(p => p.id === selectedIds[1])?.name} (Brett 2)
                             </span>
                             <button
                                 onClick={() => setSelectedIds(prev => [prev[1], prev[0]])}
-                                className="text-xs text-blue-500 hover:underline"
-                                title="Swap Board 1/2"
+                                className="h-8 px-2 rounded text-xs text-blue-600 bg-blue-50 active:bg-blue-100"
+                                title="Brett 1 und 2 tauschen"
                             >
-                                (Swap)
+                                Bretter tauschen
                             </button>
                         </div>
                     ) : (
-                        <span>Select {2 - selectedIds.length} more player{selectedIds.length !== 1 && 's'}</span>
+                        <span>Noch {2 - selectedIds.length} Spieler antippen</span>
                     )}
                 </div>
                 <button
                     onClick={handleCreateTeam}
                     disabled={selectedIds.length !== 2}
-                    className="btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="btn btn-primary h-12 justify-center w-full sm:w-auto disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                     <Users className="w-4 h-4" />
-                    Create Team
+                    Team bilden
                 </button>
             </div>
 
@@ -107,25 +111,25 @@ export function TeamBuilder() {
                 <h3 className="text-sm font-medium text-slate-700">Teams ({state.teams.length})</h3>
                 <div className="space-y-2">
                     {state.teams.length === 0 && (
-                        <p className="text-slate-400 text-sm italic">No teams created yet.</p>
+                        <p className="text-slate-400 text-sm italic">Noch keine Teams.</p>
                     )}
                     {state.teams.map(team => (
-                        <div key={team.id} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-4 py-3">
+                        <div key={team.id} className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg pl-3 pr-1 py-2">
                             <div className="flex items-center gap-3">
-                                <div className="bg-white p-2 rounded-full border border-slate-200">
+                                <div className="hidden sm:block bg-white p-2 rounded-full border border-slate-200">
                                     <Users className="w-4 h-4 text-slate-400" />
                                 </div>
                                 <div>
                                     <div className="font-medium text-slate-800">{team.name}</div>
                                     <div className="text-xs text-slate-500">
-                                        {state.players.find(p => p.id === team.player1Id)?.name} & {state.players.find(p => p.id === team.player2Id)?.name}
+                                        Brett 1: {state.players.find(p => p.id === team.player1Id)?.name} · Brett 2: {state.players.find(p => p.id === team.player2Id)?.name}
                                     </div>
                                 </div>
                             </div>
                             <button
                                 onClick={() => disbandTeam(team.id)}
-                                className="text-slate-400 hover:text-red-500 p-2 hover:bg-red-50 rounded-lg transition-colors"
-                                title="Disband Team"
+                                className="text-slate-400 hover:text-red-500 w-11 h-11 flex items-center justify-center hover:bg-red-50 active:bg-red-50 rounded-lg transition-colors shrink-0"
+                                title="Team auflösen"
                             >
                                 <Trash2 className="w-4 h-4" />
                             </button>
@@ -134,31 +138,32 @@ export function TeamBuilder() {
                 </div>
             </div>
 
-            {/* Tournament Settings */}
+            {/* Einstellungen */}
             <div className="space-y-4 pt-4 border-t border-slate-200">
-                <h3 className="text-sm font-medium text-slate-700">Tournament Settings</h3>
+                <h3 className="text-sm font-medium text-slate-700">Einstellungen</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-xs font-medium text-slate-500 mb-1">Mode</label>
+                        <label className="block text-xs font-medium text-slate-500 mb-1">Modus</label>
                         <select
                             value={mode}
                             onChange={(e) => setMode(e.target.value as 'swiss' | 'round_robin')}
-                            className="w-full rounded-lg border-slate-200 text-sm focus:ring-blue-500 focus:border-blue-500"
+                            className="input h-12 text-base bg-white"
                         >
-                            <option value="swiss">Swiss System</option>
-                            <option value="round_robin">Round Robin (Each vs Each)</option>
+                            <option value="swiss">Schweizer System</option>
+                            <option value="round_robin">Jeder gegen jeden</option>
                         </select>
                     </div>
                     {mode === 'swiss' && (
                         <div>
-                            <label className="block text-xs font-medium text-slate-500 mb-1">Number of Rounds</label>
+                            <label className="block text-xs font-medium text-slate-500 mb-1">Anzahl Runden</label>
                             <input
                                 type="number"
                                 min={1}
                                 max={20}
                                 value={rounds}
                                 onChange={(e) => setRounds(parseInt(e.target.value) || 1)}
-                                className="w-full rounded-lg border-slate-200 text-sm focus:ring-blue-500 focus:border-blue-500"
+                                inputMode="numeric"
+                                className="input h-12 text-base"
                             />
                         </div>
                     )}
@@ -168,12 +173,12 @@ export function TeamBuilder() {
                                 type="checkbox"
                                 checked={state.weightedFirstGame || false}
                                 onChange={toggleWeightedFirstGame}
-                                className="mt-1 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                className="mt-0.5 w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                             />
                             <div>
-                                <span className="block text-sm font-medium text-slate-700">Weighted Board 1</span>
+                                <span className="block text-sm font-medium text-slate-700">Erste fertige Partie zählt doppelt</span>
                                 <span className="block text-xs text-slate-500 mt-0.5">
-                                    Board 1 win awards 2 points, Board 2 awards 1 point. (Results: 3:0, 2:1, etc.)
+                                    Die Partie, die zuerst fertig ist, bringt 2 Punkte, die andere 1 Punkt (Ergebnisse wie 3:0, 2:1 …).
                                 </span>
                             </div>
                         </label>
@@ -181,20 +186,20 @@ export function TeamBuilder() {
                 </div>
             </div>
 
-            {/* Start Tournament */}
+            {/* Turnier starten */}
             <div className="pt-6 border-t border-slate-200">
                 <button
                     onClick={handleStart}
                     disabled={state.teams.length < 2}
-                    className="w-full btn btn-primary justify-center py-3 text-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full btn btn-primary justify-center h-14 text-lg disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                     <Play className="w-5 h-5" />
-                    Start Tournament
+                    Turnier starten
                 </button>
                 {state.teams.length < 2 && (
-                    <p className="text-center text-xs text-slate-400 mt-2">Need at least 2 teams to start.</p>
+                    <p className="text-center text-xs text-slate-400 mt-2">Mindestens 2 Teams nötig.</p>
                 )}
             </div>
-        </div >
+        </div>
     );
 }

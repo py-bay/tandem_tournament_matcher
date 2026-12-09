@@ -2,25 +2,19 @@ import React, { useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Trophy, Users, LayoutDashboard, Settings, Download, Upload } from 'lucide-react';
 import { useTournament } from '../context/TournamentContext';
-import { buildReport, exportFileName, parseImport } from '../lib/exportImport';
+import { downloadReport, parseImport } from '../lib/exportImport';
 import clsx from 'clsx';
+
+const navItems = [
+    { path: '/', icon: Settings, label: 'Setup' },
+    { path: '/tournament', icon: LayoutDashboard, label: 'Runde' },
+    { path: '/standings', icon: Trophy, label: 'Tabelle' },
+];
 
 export function Layout({ children }: { children: React.ReactNode }) {
     const location = useLocation();
     const { state, importState } = useTournament();
     const fileInput = useRef<HTMLInputElement>(null);
-
-    const handleExport = () => {
-        const blob = new Blob([buildReport(state)], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = exportFileName();
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-    };
 
     const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -37,44 +31,40 @@ export function Layout({ children }: { children: React.ReactNode }) {
         }
     };
 
-    const actionClass = "px-3 py-2 rounded-md text-sm font-medium flex items-center gap-2 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors";
-
-    const navItems = [
-        { path: '/', icon: Settings, label: 'Setup' },
-        { path: '/tournament', icon: LayoutDashboard, label: 'Matches' },
-        { path: '/standings', icon: Trophy, label: 'Standings' },
-    ];
+    const actionClass = "h-10 px-3 rounded-lg text-sm font-medium flex items-center gap-2 text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition-colors";
 
     return (
         <div className="min-h-screen flex flex-col">
-            <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
-                <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-slate-800 font-bold text-xl">
+            <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
+                <div className="max-w-5xl mx-auto px-4 h-14 sm:h-16 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-slate-800 font-bold text-lg sm:text-xl">
                         <Users className="w-6 h-6 text-blue-500" />
-                        <span className="hidden md:inline">TandemMaster</span>
+                        <span>Tandem-Turnier</span>
                     </div>
 
-                    <nav className="flex gap-1">
-                        {navItems.map((item) => (
-                            <Link
-                                key={item.path}
-                                title={item.label}
-                                to={item.path}
-                                className={clsx(
-                                    "px-3 py-2 rounded-md text-sm font-medium flex items-center gap-2 transition-colors",
-                                    location.pathname === item.path
-                                        ? "bg-blue-50 text-blue-600"
-                                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                                )}
-                            >
-                                <item.icon className="w-4 h-4" />
-                                <span className="hidden sm:inline">{item.label}</span>
-                            </Link>
-                        ))}
-                        <span className="w-px bg-slate-200 mx-1" />
-                        <button onClick={handleExport} className={actionClass} title="Aktuellen Stand als Datei speichern">
+                    <nav className="flex items-center gap-1">
+                        {/* Desktop-Navigation */}
+                        <div className="hidden sm:flex gap-1">
+                            {navItems.map((item) => (
+                                <Link
+                                    key={item.path}
+                                    to={item.path}
+                                    className={clsx(
+                                        "h-10 px-3 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors",
+                                        location.pathname === item.path
+                                            ? "bg-blue-50 text-blue-600"
+                                            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                                    )}
+                                >
+                                    <item.icon className="w-4 h-4" />
+                                    {item.label}
+                                </Link>
+                            ))}
+                            <span className="w-px bg-slate-200 mx-1" />
+                        </div>
+                        <button onClick={() => downloadReport(state)} className={actionClass} title="Aktuellen Stand als Datei speichern">
                             <Download className="w-4 h-4" />
-                            <span className="hidden sm:inline">Sichern</span>
+                            <span>Sichern</span>
                         </button>
                         <button onClick={() => fileInput.current?.click()} className={actionClass} title="Gespeicherten Stand aus Datei laden">
                             <Upload className="w-4 h-4" />
@@ -85,15 +75,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </div>
             </header>
 
-            <main className="flex-1 max-w-5xl mx-auto px-4 py-8 w-full">
+            <main className="flex-1 max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-8 w-full pb-24 sm:pb-8">
                 {children}
             </main>
 
-            <footer className="bg-white border-t border-slate-200 py-6 mt-auto">
-                <div className="max-w-5xl mx-auto px-4 text-center text-slate-400 text-sm">
-                    &copy; {new Date().getFullYear()} Tandem Chess Tournament Manager
-                </div>
-            </footer>
+            {/* Handy: Tab-Leiste unten */}
+            <nav className="sm:hidden fixed bottom-0 inset-x-0 z-20 bg-white border-t border-slate-200 grid grid-cols-3 pb-[env(safe-area-inset-bottom)]">
+                {navItems.map((item) => {
+                    const active = location.pathname === item.path;
+                    return (
+                        <Link
+                            key={item.path}
+                            to={item.path}
+                            className={clsx(
+                                "flex flex-col items-center justify-center gap-0.5 h-16 text-xs font-medium",
+                                active ? "text-blue-600" : "text-slate-500 active:bg-slate-50"
+                            )}
+                        >
+                            <item.icon className={clsx("w-6 h-6", active && "stroke-[2.5]")} />
+                            {item.label}
+                        </Link>
+                    );
+                })}
+            </nav>
         </div>
     );
 }

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { Player, Team, TournamentState, MatchResult } from '../lib/types';
 import { generateRound } from '../lib/matchmaking';
+import { downloadReport } from '../lib/exportImport';
 
 interface TournamentContextType {
     state: TournamentState;
@@ -117,8 +118,8 @@ export function TournamentProvider({ children }: { children: React.ReactNode }) 
 
                 if (teamA) {
                     // Team Stats
-                    let b1Points = match.result.board1;
-                    let b2Points = match.result.board2;
+                    const b1Points = match.result.board1;
+                    const b2Points = match.result.board2;
 
                     // Points are already weighted in the match result if applicable
 
@@ -322,9 +323,19 @@ export function TournamentProvider({ children }: { children: React.ReactNode }) 
     };
 
     const resetTournament = () => {
-        if (confirm("Turnier wirklich komplett löschen?\n\nAlle Spieler, Teams und Ergebnisse gehen verloren. Vorher am besten oben auf „Sichern“ klicken.")) {
-            setState(INITIAL_STATE);
+        const answer = prompt(
+            'Turnier komplett löschen?\n\n' +
+            'Alle Spieler, Teams und Ergebnisse gehen verloren. ' +
+            'Vorher wird automatisch eine Sicherungsdatei heruntergeladen.\n\n' +
+            'Zum Bestätigen bitte RESET eintippen:'
+        );
+        if (answer === null) return;
+        if (answer.trim().toUpperCase() !== 'RESET') {
+            alert('Nicht gelöscht – es wurde nicht RESET eingetippt.');
+            return;
         }
+        downloadReport(state);
+        setState(INITIAL_STATE);
     };
 
     const toggleWeightedFirstGame = () => {

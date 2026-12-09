@@ -96,3 +96,15 @@ export function parseImport(text: string): TournamentState {
     }
     return s as TournamentState;
 }
+
+export function downloadReport(state: TournamentState): void {
+    const blob = new Blob([buildReport(state)], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = exportFileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
