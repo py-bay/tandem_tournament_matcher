@@ -42,7 +42,7 @@ function generateRoundRobin(roundNumber: number, teams: Team[]): Match[] {
     // Actually, let's just use the standard algorithm:
     // Array of team indices: [0, 1, 2, ..., n-1] (plus a -1 for bye if odd)
 
-    let indices = sortedTeams.map((_, i) => i);
+    const indices = sortedTeams.map((_, i) => i);
     if (isOdd) indices.push(-1); // -1 represents Bye
 
     const numTeams = indices.length; // Now even
@@ -102,7 +102,7 @@ function generateRoundRobin(roundNumber: number, teams: Team[]): Match[] {
                 teamAId: team1.id,
                 teamBId: team2.id,
                 isCompleted: false,
-                tableNumber: matches.length + 1
+                tableNumber: matches.filter(m => m.teamBId !== 'BYE').length + 1
             });
         }
     }
@@ -112,7 +112,7 @@ function generateRoundRobin(roundNumber: number, teams: Team[]): Match[] {
 
 function generateSwissRound(roundNumber: number, teams: Team[], previousRounds: Round[]): Match[] {
     // Deep copy teams to avoid mutating state directly during sorting
-    let sortedTeams = [...teams].filter(t => t.active);
+    const sortedTeams = [...teams].filter(t => t.active);
 
     // Sort by Team Score (desc), then Buchholz (desc), then Random
     sortedTeams.sort((a, b) => {
@@ -190,7 +190,7 @@ function generateSwissRound(roundNumber: number, teams: Team[], previousRounds: 
                 teamAId: teamA.id,
                 teamBId: teamB.id,
                 isCompleted: false,
-                tableNumber: matches.length + 1
+                tableNumber: matches.filter(m => m.teamBId !== 'BYE').length + 1
             });
             paired.add(teamA.id);
             paired.add(teamB.id);

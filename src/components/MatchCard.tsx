@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { Match, Team } from '../lib/types';
 import { useTournament } from '../context/TournamentContext';
-import { Check, Edit2 } from 'lucide-react';
+import { Check, Pencil, X } from 'lucide-react';
 import clsx from 'clsx';
+import { fmtPoints } from '../lib/format';
 
 interface MatchCardProps {
     match: Match;
@@ -10,29 +11,54 @@ interface MatchCardProps {
     teamB: Team;
 }
 
+function ChoiceButton({ selected, onClick, title, subtitle }: { selected: boolean; onClick: () => void; title: string; subtitle?: string }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className={clsx(
+                "min-h-14 px-2 py-2 rounded-lg border-2 text-center transition-colors flex flex-col items-center justify-center",
+                selected
+                    ? "bg-blue-500 border-blue-500 text-white"
+                    : "bg-white border-slate-200 text-slate-700 active:bg-slate-100 hover:border-blue-300"
+            )}
+        >
+            <span className="font-semibold text-sm leading-tight break-words w-full">{title}</span>
+            {subtitle && <span className={clsx("text-xs", selected ? "text-blue-100" : "text-slate-400")}>{subtitle}</span>}
+        </button>
+    );
+}
+
+function BoardInput({ label, playerA, playerB, value, onChange }: {
+    label: string; playerA: string; playerB: string; value: number | null; onChange: (v: number) => void;
+}) {
+    return (
+        <div className="space-y-2">
+            <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
+            <div className="grid grid-cols-3 gap-2">
+                <ChoiceButton selected={value === 1} onClick={() => onChange(1)} title={playerA} subtitle="gewinnt" />
+                <ChoiceButton selected={value === 0.5} onClick={() => onChange(0.5)} title="Remis" />
+                <ChoiceButton selected={value === 0} onClick={() => onChange(0)} title={playerB} subtitle="gewinnt" />
+            </div>
+        </div>
+    );
+}
+
 export function MatchCard({ match, teamA, teamB }: MatchCardProps) {
     const { state, submitMatchResult } = useTournament();
     const [isEditing, setIsEditing] = useState(!match.isCompleted);
 
-    // Local state for inputs before submitting
-    // Moved state initialization below the early return to avoid hook errors if conditional (though hooks should be top level, 
-    // but here the early return is for a different view mode. 
-    // Actually, React Hooks MUST be called in the same order. 
-    // Putting them after an early return is a violation of Rules of Hooks if the return condition changes.
-    // `match.isCompleted` and `isEditing` can change.
-    // So we MUST move the hooks to the top.
-
-    // Correct approach: Move the hooks to the top, but use the logic inside the initializer.
-
-    const [board1, setBoard1] = useState<number>(() => {
-        const val = match.result?.board1 ?? 0.5;
+    // Werte pro Brett ohne Gewichtung: 1 = Team A gewinnt, 0.5 = Remis, 0 = Team B gewinnt
+    const [board1, setBoard1] = useState<number | null>(() => {
+        const val = match.result?.board1;
+        if (val === undefined) return null;
         return val > 1 ? val / 2 : val;
     });
-    const [board2, setBoard2] = useState<number>(() => {
-        const val = match.result?.board2 ?? 0.5;
+    const [board2, setBoard2] = useState<number | null>(() => {
+        const val = match.result?.board2;
+        if (val === undefined) return null;
         return val > 1 ? val / 2 : val;
     });
-
     const [firstBoard, setFirstBoard] = useState<'board1' | 'board2'>(() => {
         if (!state.weightedFirstGame) return 'board1';
         if ((match.result?.board1 || 0) > 1) return 'board1';
@@ -40,180 +66,119 @@ export function MatchCard({ match, teamA, teamB }: MatchCardProps) {
         return 'board1';
     });
 
-    const getPlayerName = (id: string) => state.players.find(p => p.id === id)?.name || 'Unknown';
+    const getPlayerName = (id: string) => state.players.find(p => p.id === id)?.name || '?';
 
-    const teamAPlayer1 = getPlayerName(teamA.player1Id);
-    const teamAPlayer2 = getPlayerName(teamA.player2Id);
-    const teamBPlayer1 = teamB.id === 'BYE' ? 'BYE' : getPlayerName(teamB.player1Id);
-    const teamBPlayer2 = teamB.id === 'BYE' ? 'BYE' : getPlayerName(teamB.player2Id);
+    // Spielfrei
+    if (teamB.id === 'BYE') {
+        return (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <div className="font-semibold text-slate-800">{teamA.name}</div>
+                <div className="text-sm text-slate-500 mt-1">hat in dieser Runde spielfrei (zählt als Sieg)</div>
+            </div>
+        );
+    }
 
-    // If match is completed, show static view unless editing
-    if (match.isCompleted && !isEditing) {
-        const scoreA = (match.result?.board1 || 0) + (match.result?.board2 || 0);
-        // Total possible points are 3 if weighted (2+1) or 2 if not (1+1)
-        const scoreB = (state.weightedFirstGame ? 3 : 2) - scoreA;
+    const a1 = getPlayerName(teamA.player1Id);
+    const a2 = getPlayerName(teamA.player2Id);
+    const b1 = getPlayerName(teamB.player1Id);
+    const b2 = getPlayerName(teamB.player2Id);
 
-        // Determine which board was weighted for display purposes
-        const isBoard1Weighted = state.weightedFirstGame && (match.result?.board1 || 0) > 1;
-        const isBoard2Weighted = state.weightedFirstGame && (match.result?.board2 || 0) > 1;
+    const tableLabel = <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Tisch {match.tableNumber}</span>;
 
-        // Calculate individual board scores for display
-        const b1ScoreA = match.result?.board1 || 0;
-        const b2ScoreA = match.result?.board2 || 0;
-        const b1ScoreB = (isBoard1Weighted ? 2 : 1) - b1ScoreA;
-        const b2ScoreB = (isBoard2Weighted ? 2 : 1) - b2ScoreA;
+    // Fertiges Ergebnis anzeigen
+    if (match.isCompleted && !isEditing && match.result) {
+        const r = match.result;
+        const total = state.weightedFirstGame ? 3 : 2;
+        const scoreA = r.board1 + r.board2;
+        const scoreB = total - scoreA;
+        const b1Max = state.weightedFirstGame && r.board1 > 1 ? 2 : 1;
+        const b2Max = state.weightedFirstGame && r.board2 > 1 ? 2 : 1;
 
         return (
-            <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col gap-4 shadow-sm">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
                 <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                        <div className="font-semibold text-slate-800">{teamA.name}</div>
-                        <div className="text-sm text-slate-500">Table {match.tableNumber}</div>
-                    </div>
-                    <div className="px-6 font-bold text-xl text-slate-800 flex items-center gap-2">
-                        <span>{scoreA}</span>
-                        <span className="text-slate-300">-</span>
-                        <span>{scoreB}</span>
-                    </div>
-                    <div className="flex-1 text-right">
-                        <div className="font-semibold text-slate-800">{teamB.name}</div>
-                        <button
-                            onClick={() => setIsEditing(true)}
-                            className="text-xs text-blue-500 hover:underline mt-1 inline-flex items-center gap-1"
-                        >
-                            <Edit2 className="w-3 h-3" /> Edit
-                        </button>
-                    </div>
+                    {tableLabel}
+                    <button
+                        onClick={() => setIsEditing(true)}
+                        className="h-9 px-3 -mr-2 rounded-lg text-sm text-blue-600 hover:bg-blue-50 active:bg-blue-100 inline-flex items-center gap-1"
+                    >
+                        <Pencil className="w-4 h-4" /> Ändern
+                    </button>
                 </div>
-
-                {/* Detailed Results View */}
-                <div className="text-xs text-slate-500 bg-slate-50 p-2 rounded border border-slate-100 grid grid-cols-3 gap-2 text-center">
-                    <div className="text-right truncate">{teamAPlayer1}</div>
-                    <div className="font-mono text-slate-700">
-                        {b1ScoreA} - {b1ScoreB}
-                    </div>
-                    <div className="text-left truncate">{teamBPlayer1}</div>
-
-                    <div className="text-right truncate">{teamAPlayer2}</div>
-                    <div className="font-mono text-slate-700">
-                        {b2ScoreA} - {b2ScoreB}
-                    </div>
-                    <div className="text-left truncate">{teamBPlayer2}</div>
+                <div className="space-y-1">
+                    {[{ name: teamA.name, score: scoreA, won: scoreA > scoreB }, { name: teamB.name, score: scoreB, won: scoreB > scoreA }].map(t => (
+                        <div key={t.name} className="flex items-center justify-between gap-3">
+                            <span className={clsx("truncate", t.won ? "font-bold text-slate-900" : "text-slate-700")}>{t.name}</span>
+                            <span className={clsx("text-xl tabular-nums", t.won ? "font-bold text-slate-900" : "text-slate-500")}>{fmtPoints(t.score)}</span>
+                        </div>
+                    ))}
+                </div>
+                <div className="text-xs text-slate-500 bg-slate-50 rounded-lg p-2 space-y-1">
+                    <div className="flex justify-between gap-2"><span className="truncate">Brett 1: {a1} – {b1}</span><span className="font-mono shrink-0">{fmtPoints(r.board1)} : {fmtPoints(b1Max - r.board1)}</span></div>
+                    <div className="flex justify-between gap-2"><span className="truncate">Brett 2: {a2} – {b2}</span><span className="font-mono shrink-0">{fmtPoints(r.board2)} : {fmtPoints(b2Max - r.board2)}</span></div>
                 </div>
             </div>
         );
     }
 
-    // State declarations moved to top
-
+    const canSave = board1 !== null && board2 !== null;
 
     const handleSubmit = () => {
+        if (board1 === null || board2 === null) return;
         let finalB1 = board1;
         let finalB2 = board2;
-
         if (state.weightedFirstGame) {
-            if (firstBoard === 'board1') {
-                finalB1 *= 2;
-            } else {
-                finalB2 *= 2;
-            }
+            if (firstBoard === 'board1') finalB1 *= 2;
+            else finalB2 *= 2;
         }
-
         submitMatchResult(match.id, { board1: finalB1, board2: finalB2 });
         setIsEditing(false);
     };
 
-    const ScoreButton = ({ value, current, onChange, label }: { value: number, current: number, onChange: (v: number) => void, label: string }) => (
-        <button
-            onClick={() => onChange(value)}
-            className={clsx(
-                "px-3 py-1 text-xs font-medium rounded border transition-colors",
-                current === value
-                    ? "bg-blue-500 text-white border-blue-500"
-                    : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"
-            )}
-        >
-            {label}
-        </button>
-    );
+    const weight = (b: 'board1' | 'board2') => state.weightedFirstGame ? (firstBoard === b ? ' · zählt doppelt' : ' · zählt einfach') : '';
 
     return (
-        <div className="bg-white border border-blue-200 ring-1 ring-blue-100 rounded-lg p-4 shadow-sm space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                <span className="font-semibold text-slate-800">{teamA.name}</span>
-                <span className="text-xs text-slate-400 font-mono">VS</span>
-                <span className="font-semibold text-slate-800">{teamB.name}</span>
+        <div className="bg-white border-2 border-blue-200 rounded-xl p-4 shadow-sm space-y-4">
+            <div className="space-y-1">
+                {tableLabel}
+                <div className="font-semibold text-slate-800 leading-snug">
+                    {teamA.name}
+                    <span className="text-slate-400 font-normal"> gegen </span>
+                    {teamB.name}
+                </div>
             </div>
 
             {state.weightedFirstGame && (
-                <div className="bg-blue-50 p-2 rounded-lg border border-blue-100">
-                    <span className="text-xs font-medium text-blue-800 block mb-1">Which game finished first? (2 pts)</span>
-                    <div className="flex gap-4">
-                        <label className="flex items-center gap-2 text-sm cursor-pointer">
-                            <input
-                                type="radio"
-                                name={`firstBoard-${match.id}`}
-                                checked={firstBoard === 'board1'}
-                                onChange={() => setFirstBoard('board1')}
-                                className="text-blue-600 focus:ring-blue-500"
-                            />
-                            Board 1
-                        </label>
-                        <label className="flex items-center gap-2 text-sm cursor-pointer">
-                            <input
-                                type="radio"
-                                name={`firstBoard-${match.id}`}
-                                checked={firstBoard === 'board2'}
-                                onChange={() => setFirstBoard('board2')}
-                                className="text-blue-600 focus:ring-blue-500"
-                            />
-                            Board 2
-                        </label>
+                <div className="space-y-2">
+                    <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Welche Partie war zuerst fertig?</div>
+                    <div className="grid grid-cols-2 gap-2">
+                        <ChoiceButton selected={firstBoard === 'board1'} onClick={() => setFirstBoard('board1')} title="Brett 1" subtitle={`${a1} – ${b1}`} />
+                        <ChoiceButton selected={firstBoard === 'board2'} onClick={() => setFirstBoard('board2')} title="Brett 2" subtitle={`${a2} – ${b2}`} />
                     </div>
                 </div>
             )}
 
-            <div className="space-y-3">
-                {/* Board 1 */}
-                <div className="flex flex-col gap-1">
-                    <div className="flex justify-between text-xs text-slate-500">
-                        <span>{teamAPlayer1}</span>
-                        <span className="uppercase font-medium">
-                            Board 1 {state.weightedFirstGame && firstBoard === 'board1' ? '(x2)' : '(x1)'}
-                        </span>
-                        <span>{teamBPlayer1}</span>
-                    </div>
-                    <div className="flex items-center justify-center gap-1">
-                        <ScoreButton value={1} current={board1} onChange={setBoard1} label="1-0" />
-                        <ScoreButton value={0.5} current={board1} onChange={setBoard1} label="½-½" />
-                        <ScoreButton value={0} current={board1} onChange={setBoard1} label="0-1" />
-                    </div>
-                </div>
+            <BoardInput label={`Brett 1: ${a1} – ${b1}${weight('board1')}`} playerA={a1} playerB={b1} value={board1} onChange={setBoard1} />
+            <BoardInput label={`Brett 2: ${a2} – ${b2}${weight('board2')}`} playerA={a2} playerB={b2} value={board2} onChange={setBoard2} />
 
-                {/* Board 2 */}
-                <div className="flex flex-col gap-1">
-                    <div className="flex justify-between text-xs text-slate-500">
-                        <span>{teamAPlayer2}</span>
-                        <span className="uppercase font-medium">
-                            Board 2 {state.weightedFirstGame && firstBoard === 'board2' ? '(x2)' : '(x1)'}
-                        </span>
-                        <span>{teamBPlayer2}</span>
-                    </div>
-                    <div className="flex items-center justify-center gap-1">
-                        <ScoreButton value={1} current={board2} onChange={setBoard2} label="1-0" />
-                        <ScoreButton value={0.5} current={board2} onChange={setBoard2} label="½-½" />
-                        <ScoreButton value={0} current={board2} onChange={setBoard2} label="0-1" />
-                    </div>
-                </div>
+            <div className="flex gap-2">
+                {match.isCompleted && (
+                    <button
+                        onClick={() => setIsEditing(false)}
+                        className="h-12 px-4 rounded-lg border border-slate-200 text-slate-600 active:bg-slate-100 inline-flex items-center gap-1"
+                    >
+                        <X className="w-4 h-4" /> Abbrechen
+                    </button>
+                )}
+                <button
+                    onClick={handleSubmit}
+                    disabled={!canSave}
+                    className="flex-1 h-12 btn btn-primary justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                    <Check className="w-5 h-5" />
+                    {canSave ? 'Ergebnis speichern' : 'Beide Bretter auswählen'}
+                </button>
             </div>
-
-            <button
-                onClick={handleSubmit}
-                className="w-full btn btn-primary justify-center text-sm py-1.5 mt-2"
-            >
-                <Check className="w-4 h-4" />
-                Save Result
-            </button>
         </div>
     );
 }

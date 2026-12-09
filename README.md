@@ -1,73 +1,33 @@
-# React + TypeScript + Vite
+# Tandem-Turnier
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Kleine Web-App zur Durchführung von Tandem-Schachturnieren (Zweierteams, Brett 1 & 2).
 
-Currently, two official plugins are available:
+- Spieler eintragen, feste Zweierteams bilden
+- Modus: Schweizer System (Rundenzahl frei) oder Jeder gegen jeden
+- Optional: die zuerst beendete Partie zählt doppelt (2 + 1 Punkte pro Match)
+- Ergebnis pro Brett eintragen, Tabelle für Teams und Spieler (Mannschaftspunkte, Brettpunkte, Buchholz)
+- Handy-tauglich
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Daten & Sicherung
 
-## React Compiler
+Es gibt kein Backend: der Turnierstand liegt im **localStorage des Browsers**.
+Deshalb das ganze Turnier auf **einem Gerät in einem Browser** bedienen.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Sichern** (oben) lädt eine lesbare Textdatei herunter: Tabelle, Spielerwertung, alle Runden.
+  Am Ende hängen die Rohdaten – dieselbe Datei kann über **Laden** wieder eingelesen werden,
+  auch auf einem anderen Gerät.
+- **Turnier zurücksetzen** (Setup-Seite) verlangt die Eingabe `RESET` und lädt vorher automatisch eine Sicherung herunter.
 
-## Expanding the ESLint configuration
+Empfehlung: nach jeder Runde einmal „Sichern“.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Entwicklung
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npm ci
+npm run dev      # http://localhost:5173
+npm run build
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Deployment
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Docker-Image (nginx, Port 8080) und Kubernetes-Manifeste: siehe [`deploy/README.md`](deploy/README.md).

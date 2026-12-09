@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { Player, Team, TournamentState, MatchResult } from '../lib/types';
 import { generateRound } from '../lib/matchmaking';
+import { downloadReport } from '../lib/exportImport';
 
 interface TournamentContextType {
     state: TournamentState;
@@ -13,6 +14,7 @@ interface TournamentContextType {
     disbandTeam: (teamId: string) => void;
     resetTournament: () => void;
     toggleWeightedFirstGame: () => void;
+    importState: (state: TournamentState) => void;
 }
 
 const TournamentContext = createContext<TournamentContextType | undefined>(undefined);
@@ -30,12 +32,20 @@ const INITIAL_STATE: TournamentState = {
 
 export function TournamentProvider({ children }: { children: React.ReactNode }) {
     const [state, setState] = useState<TournamentState>(() => {
-        const saved = localStorage.getItem('tandem_tournament_state');
-        return saved ? JSON.parse(saved) : INITIAL_STATE;
+        try {
+            const saved = localStorage.getItem('tandem_tournament_state');
+            return saved ? { ...INITIAL_STATE, ...JSON.parse(saved) } : INITIAL_STATE;
+        } catch {
+            return INITIAL_STATE;
+        }
     });
 
     useEffect(() => {
-        localStorage.setItem('tandem_tournament_state', JSON.stringify(state));
+        try {
+            localStorage.setItem('tandem_tournament_state', JSON.stringify(state));
+        } catch {
+            // z. B. privater Modus: App funktioniert weiter, Sicherung über "Sichern"
+        }
     }, [state]);
 
     const addPlayer = (name: string) => {
@@ -116,8 +126,8 @@ export function TournamentProvider({ children }: { children: React.ReactNode }) 
 
                 if (teamA) {
                     // Team Stats
-                    let b1Points = match.result.board1;
-                    let b2Points = match.result.board2;
+                    const b1Points = match.result.board1;
+                    const b2Points = match.result.board2;
 
                     // Points are already weighted in the match result if applicable
 
@@ -321,9 +331,19 @@ export function TournamentProvider({ children }: { children: React.ReactNode }) 
     };
 
     const resetTournament = () => {
-        if (confirm("Are you sure? All data will be lost.")) {
-            setState(INITIAL_STATE);
+        const answer = prompt(
+            'Turnier komplett löschen?\n\n' +
+            'Alle Spieler, Teams und Ergebnisse gehen verloren. ' +
+            'Vorher wird automatisch eine Sicherungsdatei heruntergeladen.\n\n' +
+            'Zum Bestätigen bitte RESET eintippen:'
+        );
+        if (answer === null) return;
+        if (answer.trim().toUpperCase() !== 'RESET') {
+            alert('Nicht gelöscht – es wurde nicht RESET eingetippt.');
+            return;
         }
+        downloadReport(state);
+        setState(INITIAL_STATE);
     };
 
     const toggleWeightedFirstGame = () => {
@@ -333,8 +353,12 @@ export function TournamentProvider({ children }: { children: React.ReactNode }) 
         });
     };
 
+    const importState = (imported: TournamentState) => {
+        setState({ ...INITIAL_STATE, ...imported });
+    };
+
     return (
-        <TournamentContext.Provider value={{ state, addPlayer, removePlayer, createTeams, startTournament, nextRound, submitMatchResult, disbandTeam, resetTournament, toggleWeightedFirstGame }}>
+        <TournamentContext.Provider value={{ importState, state, addPlayer, removePlayer, createTeams, startTournament, nextRound, submitMatchResult, disbandTeam, resetTournament, toggleWeightedFirstGame }}>
             {children}
         </TournamentContext.Provider>
     );
